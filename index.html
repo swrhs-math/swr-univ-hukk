@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>大学コード検索・報告ツール</title>
+  <!-- Excelを読み込むためのライブラリ -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: sans-serif; max-width: 500px; margin: 40px auto; padding: 0 20px; color: #333; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; }
+    input, select { width: 100%; padding: 8px; font-size: 16px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .result { margin: 20px 0; padding: 15px; background: #f4f6f8; border-radius: 8px; }
+    .result p { margin: 8px 0; font-size: 16px; }
+    .code { font-weight: bold; color: #0056b3; font-size: 18px; }
+    .send-btn {
+      width: 100%; padding: 12px; font-size: 16px; font-weight: bold;
+      background: #0056b3; color: #fff; border: none; border-radius: 6px;
+      cursor: pointer; margin-top: 10px;
+    }
+    .send-btn:hover { background: #004494; }
+  </style>
+</head>
+<body>
+  <h2>大学コード検索・報告ツール</h2>
+  <p id="status">データを読み込み中...</p>
+
+  <div class="form-group">
+    <label for="univ-input">大学名（入力して絞り込み）:</label>
+    <input type="text" id="univ-input" list="univ-list" placeholder="大学名を入力または選択">
+    <datalist id="univ-list"></datalist>
+  </div>
+
+  <div class="form-group">
+    <label for="fac-select">学部名:</label>
+    <select id="fac-select"><option value="">-- 選択してください --</option></select>
+  </div>
+
+  <div class="form-group">
+    <label for="dep-select">学科・日程・方式:</label>
+    <select id="dep-select"><option value="">-- 選択してください --</option></select>
+  </div>
+
+  <div class="result">
+    <p>大学コード: <span id="u-code" class="code">-</span></p>
+    <p>学部コード: <span id="f-code" class="code">-</span></p>
+    <p>学科・日程・方式コード: <span id="d-code" class="code">-</span></p>
+  </div>
+
+  <div class="form-group">
+    <label for="result-select">合否:</label>
+    <select id="result-select">
+      <option value="">-- 選択してください --</option>
+      <option value="合格">合格</option>
+      <option value="不合格">不合格</option>
+      <option value="補欠">補欠</option>
+      <option value="受験せず">受験せず</option>
+    </select>
+  </div>
+
+  <button id="send-btn" class="send-btn">この内容で報告フォームを開く</button>
+
+  <script>
+    // Microsoft Formsの設定
+    const FORMS_BASE_URL = "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=wkypK10H5kWHxiYU6qUbizDvkcM-T3ZDjszDbMiJMo1UREhOVFlTWjNPQVJOTUVWS0oyNVBEQ1lEUS4u";
+
+    const QUESTION_IDS = {
+      univ:   "rf2fc02bf47254b15a24fc18489a318b8", // 大学名 (AAA)
+      fac:    "r2a688e873dbe487fbcc75fb90477e7af", // 学部名 (BBB)
+      dep:    "r42021f718a194e328fd09397cdd02f5e", // 学科・日程・方式 (CCC)
+      uCode:  "rc5cf516de5ca445d8e5cc94a222ddf00", // 大学コード (DDD)
+      fCode:  "r923a5da98f1e4cf481b1ca309e2255b6", // 学部コード (EEE)
+      dCode:  "rb6be49396fd54c8c93b9779ff0b05fbc", // 学科・日程・方式コード (FFF)
+      result: "rcb75206ecba8435c8b6d6882be6c6885"  // 合否
+    };
+
+    let data = [];
+    const clean = (val) => String(val ?? "").replace(/\s+/g, "");
+
+    // Excelファイルの読み込み
+    fetch("./data.xlsx")
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP error " + res.status);
+        return res.arrayBuffer();
+      })
+      .then(buf => {
+        const wb = XLSX.read(buf, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+        data = rows.slice(1).map(r => ({
+          UnivCode: clean(r[0]), FacCode: clean(r[1]), DepCode: clean(r[2]),
+          Univ: clean(r[3]),     Fac: clean(r[4]),     Dep: clean(r[5])
+        })).filter(r => r.Univ !== "");
+
+        const univs = [...new Set(data.map(d => d.Univ))];
+        const datalist = document.getElementById("univ-list");
+        univs.forEach(u => {
+          const opt = document.createElement("option");
+          opt.value = u;
+          datalist.appendChild(opt);
+        });
+        document.getElementById("status").textContent = "";
+      })
+      .catch(() => {
+        document.getElementById("status").textContent = "エラー: data.xlsx が読み込めませんでした。";
+      });
+
+    const univInput = document.getElementById("univ-input");
+    const facSelect = document.getElementById("fac-select");
+    const depSelect = document.getElementById("dep-select");
+    const resultSelect = document.getElementById("result-select");
+
+    const clearCodes = () => {
+      document.getElementById("u-code").textContent = "-";
+      document.getElementById("f-code").textContent = "-";
+      document.getElementById("d-code").textContent = "-";
+    };
+
+    // 大学名変更時 -> 学部リスト更新
+    univInput.addEventListener("input", () => {
+      const u = univInput.value;
+      const facs = [...new Set(data.filter(d => d.Univ === u).map(d => d.Fac))];
+      facSelect.innerHTML = '<option value="">-- 選択してください --</option>';
+      facs.forEach(f => facSelect.add(new Option(f, f)));
+      depSelect.innerHTML = '<option value="">-- 選択してください --</option>';
+      clearCodes();
+    });
+
+    // 学部名変更時 -> 学科リスト更新
+    facSelect.addEventListener("change", () => {
+      const u = univInput.value, f = facSelect.value;
+      const deps = [...new Set(data.filter(d => d.Univ === u && d.Fac === f).map(d => d.Dep))];
+      depSelect.innerHTML = '<option value="">-- 選択してください --</option>';
+      deps.forEach(d => depSelect.add(new Option(d, d)));
+      clearCodes();
+    });
+
+    // 学科変更時 -> コード表示
+    depSelect.addEventListener("change", () => {
+      const u = univInput.value, f = facSelect.value, d = depSelect.value;
+      const match = data.find(row => row.Univ === u && row.Fac === f && row.Dep === d);
+      if (match) {
+        document.getElementById("u-code").textContent = match.UnivCode;
+        document.getElementById("f-code").textContent = match.FacCode;
+        document.getElementById("d-code").textContent = match.DepCode;
+      } else {
+        clearCodes();
+      }
+    });
+
+    // 報告フォームを開くボタンの処理
+    document.getElementById("send-btn").addEventListener("click", () => {
+      const values = {
+        univ:   univInput.value,
+        fac:    facSelect.value,
+        dep:    depSelect.value,
+        uCode:  document.getElementById("u-code").textContent,
+        fCode:  document.getElementById("f-code").textContent,
+        dCode:  document.getElementById("d-code").textContent,
+        result: resultSelect.value ? `"${resultSelect.value}"` : ""
+      };
+
+      if (!values.univ || !values.dep || !resultSelect.value) {
+        alert("大学・学部・学科と、合否をすべて選択してください。");
+        return;
+      }
+
+      const params = new URLSearchParams();
+      for (const [key, qId] of Object.entries(QUESTION_IDS)) {
+        if (qId && values[key] && values[key] !== "-") {
+          params.append(qId, values[key]);
+        }
+      }
+
+      window.open(`${FORMS_BASE_URL}&${params.toString()}`, "_blank");
+    });
+  </script>
+</body>
+</html>
