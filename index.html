@@ -27,6 +27,21 @@
   <p id="status">データを読み込み中...</p>
 
   <div class="form-group">
+    <label for="exam-type-select">入試方式:</label>
+    <select id="exam-type-select">
+      <option value="">-- 選択してください --</option>
+      <option value="一般受験">一般受験</option>
+      <option value="公募推薦">公募推薦</option>
+      <option value="指定校推薦">指定校推薦</option>
+      <option value="総合型">総合型</option>
+      <option value="自己推薦">自己推薦</option>
+      <option value="スポーツ推薦">スポーツ推薦</option>
+      <option value="特別推薦">特別推薦</option>
+      <option value="その他">その他</option>
+    </select>
+  </div>
+
+  <div class="form-group">
     <label for="univ-input">大学名（入力して絞り込み）:</label>
     <input type="text" id="univ-input" list="univ-list" placeholder="大学名を入力または選択">
     <datalist id="univ-list"></datalist>
@@ -66,13 +81,14 @@
     const FORMS_BASE_URL = "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=wkypK10H5kWHxiYU6qUbizDvkcM-T3ZDjszDbMiJMo1UREhOVFlTWjNPQVJOTUVWS0oyNVBEQ1lEUS4u";
 
     const QUESTION_IDS = {
-      univ:   "rf2fc02bf47254b15a24fc18489a318b8", // 大学名 (AAA)
-      fac:    "r2a688e873dbe487fbcc75fb90477e7af", // 学部名 (BBB)
-      dep:    "r42021f718a194e328fd09397cdd02f5e", // 学科・日程・方式 (CCC)
-      uCode:  "rc5cf516de5ca445d8e5cc94a222ddf00", // 大学コード (DDD)
-      fCode:  "r923a5da98f1e4cf481b1ca309e2255b6", // 学部コード (EEE)
-      dCode:  "rb6be49396fd54c8c93b9779ff0b05fbc", // 学科・日程・方式コード (FFF)
-      result: "rcb75206ecba8435c8b6d6882be6c6885"  // 合否
+      examType: "rf64ec9e31d3f44f69ac94c5e9efc994a", // 入試方式
+      univ:     "rf2fc02bf47254b15a24fc18489a318b8", // 大学名 (AAA)
+      fac:      "r2a688e873dbe487fbcc75fb90477e7af", // 学部名 (BBB)
+      dep:      "r42021f718a194e328fd09397cdd02f5e", // 学科・日程・方式 (CCC)
+      uCode:    "rc5cf516de5ca445d8e5cc94a222ddf00", // 大学コード (DDD)
+      fCode:    "r923a5da98f1e4cf481b1ca309e2255b6", // 学部コード (EEE)
+      dCode:    "rb6be49396fd54c8c93b9779ff0b05fbc", // 学科・日程・方式コード (FFF)
+      result:   "rcb75206ecba8435c8b6d6882be6c6885"  // 合否
     };
 
     let data = [];
@@ -107,6 +123,7 @@
         document.getElementById("status").textContent = "エラー: data.xlsx が読み込めませんでした。";
       });
 
+    const examTypeSelect = document.getElementById("exam-type-select");
     const univInput = document.getElementById("univ-input");
     const facSelect = document.getElementById("fac-select");
     const depSelect = document.getElementById("dep-select");
@@ -153,17 +170,18 @@
     // 報告フォームを開くボタンの処理
     document.getElementById("send-btn").addEventListener("click", () => {
       const values = {
-        univ:   univInput.value,
-        fac:    facSelect.value,
-        dep:    depSelect.value,
-        uCode:  document.getElementById("u-code").textContent,
-        fCode:  document.getElementById("f-code").textContent,
-        dCode:  document.getElementById("d-code").textContent,
-        result: resultSelect.value ? `"${resultSelect.value}"` : ""
+        examType: examTypeSelect.value ? `"${examTypeSelect.value}"` : "",
+        univ:     univInput.value,
+        fac:      facSelect.value,
+        dep:      depSelect.value,
+        uCode:    document.getElementById("u-code").textContent,
+        fCode:    document.getElementById("f-code").textContent,
+        dCode:    document.getElementById("d-code").textContent,
+        result:   resultSelect.value ? `"${resultSelect.value}"` : ""
       };
 
-      if (!values.univ || !values.dep || !resultSelect.value) {
-        alert("大学・学部・学科と、合否をすべて選択してください。");
+      if (!examTypeSelect.value || !values.univ || !values.dep || !resultSelect.value) {
+        alert("入試方式、大学・学部・学科、合否をすべて選択してください。");
         return;
       }
 
